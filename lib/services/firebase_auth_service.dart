@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -114,7 +115,18 @@ class FirebaseAuthService {
 
   /// Get the current authenticated user profile
   Future<UserProfile?> getCurrentUser() async {
-    final user = _auth.currentUser;
+    var user = _auth.currentUser;
+    if (user == null) {
+      // Wait briefly for Firebase Auth to restore a persisted session on cold start.
+      try {
+        user = await _auth
+            .authStateChanges()
+            .first
+            .timeout(const Duration(seconds: 3));
+      } on TimeoutException {
+        return null;
+      }
+    }
     if (user == null) {
       return null;
     }

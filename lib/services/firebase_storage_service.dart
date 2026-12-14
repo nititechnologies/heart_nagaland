@@ -16,7 +16,7 @@ class FirebaseStorageService {
         file,
         SettableMetadata(contentType: contentType),
       );
-      return ref.getDownloadURL();
+      return await ref.getDownloadURL();
     } catch (e) {
       throw Exception(UserFriendlyErrors.message(e));
     }

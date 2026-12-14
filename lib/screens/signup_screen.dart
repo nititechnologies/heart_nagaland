@@ -8,7 +8,6 @@ import '../services/firebase_auth_service.dart';
 import '../services/firestore_service.dart';
 import 'complete_profile_screen.dart';
 import '../services/firebase_storage_service.dart';
-import 'package:flutter/material.dart';
 import 'web_view_screen.dart';
 import '../utils/user_friendly_errors.dart';
 

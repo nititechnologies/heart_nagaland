@@ -117,6 +117,8 @@ class _MyAppState extends State<MyApp> {
             _initialScreen = isComplete 
                 ? MainTabNavigator(isActive: isActive) 
                 : const CompleteProfileScreen();
+          } else if (FirebaseAuth.instance.currentUser != null) {
+            _initialScreen = const CompleteProfileScreen();
           } else {
             _initialScreen = const WelcomeScreen();
           }

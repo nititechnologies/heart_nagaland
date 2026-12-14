@@ -281,7 +281,7 @@ class _CircularDetailScreenState extends State<CircularDetailScreen> {
                 if (!launched) {
                   // If launch failed, try with platformDefault mode
                   await launchUrl(
-                    uri,
+                    uri!,
                     mode: LaunchMode.platformDefault,
                   );
                 }

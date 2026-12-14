@@ -8,7 +8,6 @@ import '../services/firebase_auth_service.dart';
 import '../models/user_profile.dart';
 import '../services/firebase_storage_service.dart';
 import '../navigation/main_tab_navigator.dart';
-import 'welcome_screen.dart';
 import '../utils/user_friendly_errors.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -489,7 +488,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         if (widget.isCompleteProfile || _isProfileIncomplete) {
           Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+            MaterialPageRoute(
+              builder: (context) => MainTabNavigator(
+                isActive: shouldDeactivateAccount ? false : _wasActiveWhenLoaded,
+              ),
+            ),
             (route) => false,
           );
         } else if (shouldDeactivateAccount) {

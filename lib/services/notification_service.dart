@@ -16,7 +16,7 @@ import 'firestore_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  print("BACKGROUND MESSAGE RECEIVED: \${message.toMap()}");
+  print("BACKGROUND MESSAGE RECEIVED: ${message.toMap()}");
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -356,7 +356,18 @@ class NotificationService {
       title,
       message,
       details,
-      payload: jsonEncode(notification),
+      payload: jsonEncode(
+        notification,
+        toEncodable: (value) {
+          if (value is Timestamp) {
+            return value.toDate().toIso8601String();
+          }
+          if (value is DateTime) {
+            return value.toIso8601String();
+          }
+          return value.toString();
+        },
+      ),
     );
   }
 
