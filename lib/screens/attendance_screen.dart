@@ -49,12 +49,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    // Load enrollment status first (critical for UI)
-    _checkEnrollmentStatus();
-    // Load history separately (non-blocking, can show loading state)
-    _loadHistoryRecords();
-    // Check eligibility logic (Time & Location)
-    _checkEligibility();
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    await _checkEnrollmentStatus();
+    if (!mounted) return;
+    await Future.wait([
+      _loadHistoryRecords(),
+      _checkEligibility(),
+    ]);
   }
 
   @override
@@ -898,9 +902,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     return s;
   }
 
+  DateTime _parseRecordTimestamp(dynamic raw) {
+    if (raw is Timestamp) return raw.toDate().toLocal();
+    if (raw is DateTime) return raw.toLocal();
+    if (raw is int) return DateTime.fromMillisecondsSinceEpoch(raw).toLocal();
+    if (raw is String && raw.trim().isNotEmpty) {
+      return (DateTime.tryParse(raw.trim()) ?? DateTime.now()).toLocal();
+    }
+    return DateTime.now();
+  }
+
   Widget _buildHistoryRecordCard(Map<String, dynamic> record) {
     final isCheckIn = record['type'] == 'check_in';
-    final timestamp = DateTime.parse(record['time'] as String).toLocal();
+    final timestamp = _parseRecordTimestamp(record['time']);
     final photoUrl = _safeAttendanceImageUrl(record['photoUrl']);
     final accent = isCheckIn ? AppTheme.success : AppTheme.warning;
     final typeLabel = isCheckIn ? 'Check-in' : 'Check-out';
@@ -1066,7 +1080,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     Map<String, dynamic> record,
   ) {
     final isCheckIn = record['type'] == 'check_in';
-    final timestamp = DateTime.parse(record['time'] as String).toLocal();
+    final timestamp = _parseRecordTimestamp(record['time']);
     final photoUrl = _safeAttendanceImageUrl(record['photoUrl']);
 
     final accent = isCheckIn ? AppTheme.success : AppTheme.warning;

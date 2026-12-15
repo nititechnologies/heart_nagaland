@@ -65,13 +65,27 @@ class LocationService {
         return null;
       }
 
-      // Bounded wait — avoids indefinite hangs indoors / weak GPS (Android check-in flow).
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
-        ),
-      );
+      // Bounded wait — avoids indefinite hangs indoors / weak GPS.
+      try {
+        return await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
+      } catch (e) {
+        debugPrint('High accuracy location timed out, trying medium/lastKnown: $e');
+        try {
+          return await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+        } catch (_) {
+          return await Geolocator.getLastKnownPosition();
+        }
+      }
     } catch (e) {
       debugPrint('Error getting location: $e');
       return null;

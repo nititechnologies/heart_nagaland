@@ -1256,6 +1256,15 @@ class AttendanceService {
         .toList();
   }
 
+  String? _normalizeEventTime(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Timestamp) return raw.toDate().toIso8601String();
+    if (raw is DateTime) return raw.toIso8601String();
+    if (raw is int) return DateTime.fromMillisecondsSinceEpoch(raw).toIso8601String();
+    final str = raw.toString().trim();
+    return str.isEmpty ? null : str;
+  }
+
   /// iOS / non-Android: same Firestore-only event list as before (webview pipeline).
   Future<List<Map<String, dynamic>>> _getAttendanceHistoryIosMaps() async {
     try {
@@ -1272,17 +1281,47 @@ class AttendanceService {
       for (final doc in querySnapshot.docs) {
         final data = doc.data();
 
-        if (data['events'] != null) {
-          final eventsList = (data['events'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-          allEvents.addAll(eventsList);
-        } else if (data['type'] != null && data['timestamp'] != null) {
-          allEvents.add({
-            'type': data['type'],
-            'time': data['timestamp'],
-            'confidence': data['confidence'] ?? 1.0,
-          });
+        if (data['events'] is List && (data['events'] as List).isNotEmpty) {
+          for (final rawEvent in (data['events'] as List)) {
+            if (rawEvent is! Map) continue;
+            final event = Map<String, dynamic>.from(rawEvent);
+            final normalizedTime = _normalizeEventTime(
+              event['time'] ?? event['checkInTime'] ?? event['checkoutTime'] ?? data['timestamp'],
+            );
+            if (normalizedTime == null) continue;
+            event['time'] = normalizedTime;
+            allEvents.add(event);
+          }
+        } else {
+          final checkInTime = _normalizeEventTime(data['checkInTime'] ?? data['checkinTime']);
+          final checkoutTime = _normalizeEventTime(data['checkoutTime']);
+          if (checkInTime != null) {
+            allEvents.add({
+              'type': 'check_in',
+              'time': checkInTime,
+              'confidence': data['checkInConfidence'] ?? data['confidence'] ?? 1.0,
+              if (data['photoUrl'] != null) 'photoUrl': data['photoUrl'],
+            });
+          }
+          if (checkoutTime != null) {
+            allEvents.add({
+              'type': 'check_out',
+              'time': checkoutTime,
+              'confidence': data['checkoutConfidence'] ?? data['confidence'] ?? 1.0,
+              if (data['photoUrl'] != null) 'photoUrl': data['photoUrl'],
+            });
+          }
+          if (checkInTime == null && checkoutTime == null && data['type'] != null) {
+            final ts = _normalizeEventTime(data['timestamp'] ?? data['time']);
+            if (ts != null) {
+              allEvents.add({
+                'type': data['type'],
+                'time': ts,
+                'confidence': data['confidence'] ?? 1.0,
+                if (data['photoUrl'] != null) 'photoUrl': data['photoUrl'],
+              });
+            }
+          }
         }
       }
 
@@ -1297,7 +1336,7 @@ class AttendanceService {
       });
 
       return allEvents;
-    } catch (e) {
+    } catch (_) {
       return [];
     }
   }

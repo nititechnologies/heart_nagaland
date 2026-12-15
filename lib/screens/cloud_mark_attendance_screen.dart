@@ -130,9 +130,18 @@ class _CloudMarkAttendanceScreenState extends State<CloudMarkAttendanceScreen> {
       );
     } catch (_) {
       try {
-        return await Geolocator.getLastKnownPosition();
+        return await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 6),
+          ),
+        );
       } catch (_) {
-        return null;
+        try {
+          return await Geolocator.getLastKnownPosition();
+        } catch (_) {
+          return null;
+        }
       }
     }
   }
