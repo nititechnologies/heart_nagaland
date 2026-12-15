@@ -1,5 +1,22 @@
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
+const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
+const {
+  getPool,
+  batchUpsert,
+  deleteById,
+  mapCollegeRow,
+  mapUserRow,
+  mapAttendanceRow,
+  mapTicketRow,
+  mapProjectRow,
+  mapEventRow,
+  mapLeaveRow,
+  mapCircularRow,
+  mapEnrollmentRow,
+} = require("./sql/sync_helpers");
+
+const supabaseDatabaseUrl = defineSecret("SUPABASE_DATABASE_URL");
 
 admin.initializeApp();
 
@@ -223,3 +240,97 @@ function chunk(items, size) {
   }
   return chunks;
 }
+
+function createPostgresSyncTrigger({ collection, pgTable, columns, jsonCols = ["raw"], mapper }) {
+  return onDocumentWritten(
+    {
+      document: `${collection}/{docId}`,
+      region: "us-central1",
+      secrets: [supabaseDatabaseUrl],
+    },
+    async (event) => {
+      const connStr = supabaseDatabaseUrl.value() || process.env.SUPABASE_DATABASE_URL;
+      if (!connStr) return;
+
+      const docId = event.params.docId;
+      const afterSnap = event.data && event.data.after;
+      const pool = getPool(connStr);
+      const client = await pool.connect();
+
+      try {
+        if (!afterSnap || !afterSnap.exists) {
+          await deleteById(client, pgTable, docId);
+        } else {
+          const row = mapper(docId, afterSnap.data() || {});
+          await batchUpsert(client, pgTable, columns, [row], jsonCols);
+        }
+      } finally {
+        client.release();
+      }
+    },
+  );
+}
+
+exports.syncCollegesToPostgres = createPostgresSyncTrigger({
+  collection: "colleges",
+  pgTable: "colleges",
+  columns: ["id", "name", "district", "code", "latitude", "longitude", "max_distance", "projects_count", "raw"],
+  mapper: mapCollegeRow,
+});
+
+exports.syncUsersToPostgres = createPostgresSyncTrigger({
+  collection: "users",
+  pgTable: "users",
+  columns: ["id", "name", "email", "role", "college_id", "college_name", "district", "phone", "active", "profile_completed", "face_registered", "photo_url", "face_image_url", "created_on", "raw"],
+  mapper: mapUserRow,
+});
+
+exports.syncAttendanceToPostgres = createPostgresSyncTrigger({
+  collection: "attendance",
+  pgTable: "attendance",
+  columns: ["id", "user_id", "user_name", "college_id", "college_name", "date", "timestamp_iso", "checkin_time", "checkout_time", "working_hours", "method", "similarity", "latitude", "longitude", "auto_checked_out", "events", "raw"],
+  jsonCols: ["events", "raw"],
+  mapper: mapAttendanceRow,
+});
+
+exports.syncTicketsToPostgres = createPostgresSyncTrigger({
+  collection: "tickets",
+  pgTable: "tickets",
+  columns: ["id", "user_id", "user_name", "user_email", "user_phone", "college_id", "college_name", "issue_type", "status", "subject", "description", "date_raised", "date_closed", "raw"],
+  mapper: mapTicketRow,
+});
+
+exports.syncProjectsToPostgres = createPostgresSyncTrigger({
+  collection: "projects",
+  pgTable: "projects",
+  columns: ["id", "name", "college_id", "college_name", "status", "submissions_count", "raw"],
+  mapper: mapProjectRow,
+});
+
+exports.syncEventsToPostgres = createPostgresSyncTrigger({
+  collection: "events",
+  pgTable: "events",
+  columns: ["id", "title", "college_id", "status", "start_date", "end_date", "raw"],
+  mapper: mapEventRow,
+});
+
+exports.syncLeavesToPostgres = createPostgresSyncTrigger({
+  collection: "leaves",
+  pgTable: "leaves",
+  columns: ["id", "user_id", "college_id", "status", "type", "start_date", "end_date", "raw"],
+  mapper: mapLeaveRow,
+});
+
+exports.syncCircularsToPostgres = createPostgresSyncTrigger({
+  collection: "circulars",
+  pgTable: "circulars",
+  columns: ["id", "title", "status", "created_at", "raw"],
+  mapper: mapCircularRow,
+});
+
+exports.syncEnrollmentToPostgres = createPostgresSyncTrigger({
+  collection: "enrollmentData",
+  pgTable: "enrollment_data",
+  columns: ["id", "college_id", "college_name", "status", "submitted_at", "raw"],
+  mapper: mapEnrollmentRow,
+});

@@ -7,6 +7,7 @@
   "main": "index.js",
   "dependencies": {
     "firebase-admin": "^12.7.0",
-    "firebase-functions": "^6.1.2"
+    "firebase-functions": "^6.1.2",
+    "pg": "^8.23.1"
   }
 }
