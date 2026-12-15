@@ -226,6 +226,14 @@ async def verify_attendance(
         event["latitude"] = lat
         event["longitude"] = lng
 
+    user_name = user.get("name") or "User"
+    college_id = user.get("collegeId") or user.get("college") or ""
+    college_name = user.get("collegeName") or ""
+    if college_id and not college_name:
+        college_doc = _db().collection("colleges").document(str(college_id)).get()
+        if college_doc.exists:
+            college_name = (college_doc.to_dict() or {}).get("name") or ""
+
     if existing:
         ref = existing[0].reference
         data = existing[0].to_dict() or {}
@@ -240,10 +248,15 @@ async def verify_attendance(
             "confidence": confidence,
             "photoUrl": verification_photo_url,
             "personId": uid,
-            "personName": user.get("name") or "User",
+            "personName": user_name,
+            "userName": user_name,
             "employeeId": uid,
             "updatedAt": now,
         }
+        if college_id:
+            update["collegeId"] = str(college_id)
+        if college_name:
+            update["collegeName"] = str(college_name)
         if type == "check_in":
             update["checkInTime"] = now
             update["checkInConfidence"] = confidence
@@ -258,7 +271,8 @@ async def verify_attendance(
     else:
         record = {
             "personId": uid,
-            "personName": user.get("name") or "User",
+            "personName": user_name,
+            "userName": user_name,
             "employeeId": uid,
             "userId": uid,
             "date": date,
@@ -270,6 +284,10 @@ async def verify_attendance(
             "createdAt": now,
             "photoUrl": verification_photo_url,
         }
+        if college_id:
+            record["collegeId"] = str(college_id)
+        if college_name:
+            record["collegeName"] = str(college_name)
         if type == "check_in":
             record["checkInTime"] = now
             record["checkInConfidence"] = confidence
