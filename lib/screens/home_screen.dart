@@ -41,8 +41,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadUserProfile();
-    _loadNotifications();
-    _loadUnreadCount();
     _startListening();
     _requestNotificationPermission();
   }
@@ -343,6 +341,7 @@ class _HomeScreenState extends State<HomeScreen> {
           
           if (mounted) {
             setState(() {
+              _loadingNotifications = false;
               _unreadCount = unread;
               _notifications = unreadNotifications.take(3).toList();
             });

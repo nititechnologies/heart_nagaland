@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../theme/app_theme.dart';
 import '../services/firebase_auth_service.dart';
 import 'welcome_screen.dart';
@@ -44,9 +46,11 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     setState(() => _loading = true);
 
     try {
-      // TODO: Delete user data from Firestore
-      // TODO: Delete user from Firebase Auth
-      
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseFirestore.instance.collection('users').doc(user.uid).delete();
+        await user.delete();
+      }
       await _authService.signOut();
 
       if (mounted) {
@@ -54,6 +58,15 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           context,
           MaterialPageRoute(builder: (context) => const WelcomeScreen()),
           (route) => false,
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        final msg = e.code == 'requires-recent-login'
+            ? 'For security, please sign out and sign in again before deleting your account.'
+            : UserFriendlyErrors.message(e);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg)),
         );
       }
     } catch (e) {
